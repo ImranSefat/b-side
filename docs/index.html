@@ -90,7 +90,7 @@ svg.i { width: 24px; height: 24px; display: block; fill: currentColor; }
   display: flex;
   align-items: center;
   gap: 24px;
-  padding-block: 22px;
+  padding-top: 22px; padding-bottom: 22px;
 }
 
 .brand {
@@ -164,7 +164,7 @@ svg.i { width: 24px; height: 24px; display: block; fill: currentColor; }
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
   align-items: center;
   gap: clamp(32px, 6vw, 96px);
-  padding-block: clamp(40px, 8vh, 96px) clamp(64px, 12vh, 128px);
+  padding-top: clamp(40px, 8vh, 96px); padding-bottom: clamp(64px, 12vh, 128px);
 }
 
 h1 {
@@ -412,7 +412,7 @@ h1 {
 
 /* ---------- sections ---------- */
 
-section { padding-block: clamp(64px, 11vh, 120px); }
+section { padding-top: 104px; padding-bottom: 104px; }
 
 .rule { border-top: 1px solid var(--groove); }
 
@@ -504,7 +504,7 @@ h2 {
 .tracks { margin: 0; }
 
 .tracks > div {
-  padding-block: 18px;
+  padding-top: 18px; padding-bottom: 18px;
   border-bottom: 1px solid var(--groove);
 }
 
@@ -532,7 +532,7 @@ h2 {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding-block: 14px;
+  padding-top: 14px; padding-bottom: 14px;
   border-bottom: 1px solid var(--groove);
   font-size: 0.97rem;
   color: var(--dust);
@@ -598,7 +598,7 @@ kbd {
 .install-foot p { margin: 0; max-width: 36rem; font-size: 14px; color: var(--dust); }
 
 footer {
-  padding-block: 36px 56px;
+  padding-top: 36px; padding-bottom: 56px;
   border-top: 1px solid var(--groove);
   font-size: 13.5px;
   color: var(--dust);
@@ -610,6 +610,7 @@ footer p { margin: 0; max-width: 44rem; }
 /* ---------- smaller screens ---------- */
 
 @media (max-width: 900px) {
+  section { padding-top: 72px; padding-bottom: 72px; }
   .hero-grid { grid-template-columns: 1fr; padding-top: 28px; }
   .deck { --cover: min(62vw, 320px); justify-self: start; transform: none; }
   .section-head, .sides { grid-template-columns: 1fr; }
@@ -636,7 +637,7 @@ footer p { margin: 0; max-width: 44rem; }
 
 <main id="top">
 
-  <section class="hero" id="hero" style="padding-block:0">
+  <section class="hero" id="hero" style="padding-top:0;padding-bottom:0">
     <div class="wrap hero-grid">
       <div>
         <h1>Flip any YouTube video to its B&#8209;side.</h1>

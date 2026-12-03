@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "buried-raster",
+        "value": "*",
+        "files": [
+          "docs/index.html"
+        ],
+        "createdAt": "2026-12-03T03:40:25.836Z",
+        "reason": "Claude: false positive. The image is the hidden half of the page's Listen in B-Side / Show video toggle and becomes fully visible when the user presses Show video"
+      }
+    ]
+  }
+}
