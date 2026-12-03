@@ -408,7 +408,6 @@ svg .line {
 
 .meta {
   margin-top: clamp(18px, 3.2vh, 30px);
-  min-height: 62px;
 }
 
 .title {
@@ -416,13 +415,41 @@ svg .line {
   font-size: clamp(21px, 1.6vh + 12px, 30px);
   font-weight: 760;
   font-stretch: 112%;
-  line-height: 1.12;
+  line-height: 1.2;
   letter-spacing: -0.012em;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+}
+
+/* One line. It sits still when it fits and scrolls when it does not:
+   a short hold at the start so the opening words can be read, then a loop. */
+.marquee {
   overflow: hidden;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+}
+
+.marquee-track {
+  display: inline-flex;
+}
+
+.marquee.is-scrolling .marquee-track {
+  animation: marquee var(--marquee, 14s) linear infinite;
+}
+
+.marquee.is-scrolling .marquee-track > span {
+  padding-right: 2.5em;
+}
+
+@keyframes marquee {
+  0%, 14% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+/* Soft edges while scrolling. The box grows 14px to the left so the resting
+   text still starts on the column edge, clear of the fade. */
+.title.is-scrolling {
+  margin-left: -14px;
+  padding-left: 14px;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 32px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 32px), transparent 100%);
 }
 
 .artist {
@@ -964,30 +991,15 @@ svg .line {
 
 .lcd-marquee {
   grid-column: 1 / -1;
-  overflow: hidden;
   padding-top: 5px;
   border-top: 1px solid var(--phos-dim);
   font-size: 25px;
   line-height: 1.02;
-  white-space: nowrap;
   text-transform: uppercase;
 }
 
-.lcd-marquee-track {
-  display: inline-flex;
-  animation: marquee var(--marquee, 18s) linear infinite;
-}
-
-.lcd-marquee-track span {
-  padding-right: 4ch;
-}
-
-.lcd-marquee-track span:empty {
-  padding-right: 0;
-}
-
-@keyframes marquee {
-  to { transform: translateX(-50%); }
+.lcd-marquee.is-scrolling .marquee-track > span {
+  padding-right: 5ch;
 }
 
 .lcd-flags {
@@ -1275,14 +1287,6 @@ svg .line {
   .volume {
     display: none;
   }
-
-  .meta {
-    min-height: 0;
-  }
-
-  .title {
-    -webkit-line-clamp: 1;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1295,9 +1299,29 @@ svg .line {
   }
 
   .disc-label,
-  .lcd-marquee-track,
   .is-playing .eq i {
     animation: none;
+  }
+
+  /* No scrolling: a long line is cut with an ellipsis instead. */
+  .marquee.is-scrolling .marquee-track {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    animation: none;
+  }
+
+  .marquee.is-scrolling .marquee-track > span {
+    padding-right: 0;
+  }
+
+  .marquee.is-scrolling .marquee-track > span:last-child {
+    display: none;
+  }
+
+  .title.is-scrolling {
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 
   .is-playing .eq i {

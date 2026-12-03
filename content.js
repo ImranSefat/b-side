@@ -66,6 +66,38 @@
     return svg;
   }
 
+  // A line of text that sits still when it fits and scrolls when it does not.
+  // The second copy is only filled while scrolling, to make the loop seamless.
+  const marquees = new Map();
+
+  function marquee(tag, cls) {
+    const first = h('span');
+    const second = h('span', { 'aria-hidden': 'true' });
+    const track = h('span', { class: 'marquee-track' }, first, second);
+    const box = h(tag, { class: `${cls} marquee` }, track);
+    marquees.set(box, { track, first, second });
+    return box;
+  }
+
+  function fitMarquee(box) {
+    const { track, first, second } = marquees.get(box);
+    box.classList.remove('is-scrolling');
+    second.textContent = '';
+    const room = box.clientWidth;
+    if (!room || first.getBoundingClientRect().width <= room + 1) return;
+    second.textContent = first.textContent;
+    box.classList.add('is-scrolling');
+    const distance = track.getBoundingClientRect().width / 2; // one copy plus its gap
+    track.style.setProperty('--marquee', `${Math.max(6, distance / 34).toFixed(1)}s`);
+  }
+
+  function setMarquee(box, text) {
+    const { first } = marquees.get(box);
+    if (first.textContent === text) return;
+    first.textContent = text;
+    fitMarquee(box);
+  }
+
   const ICON = {
     play: ['M8 5.3v13.4a1 1 0 0 0 1.5.86l11-6.7a1 1 0 0 0 0-1.72l-11-6.7A1 1 0 0 0 8 5.3z'],
     pause: ['M7.5 4.5h2a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1zm7 0h2a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1z'],
@@ -325,7 +357,7 @@
     el.status = h('span', { class: 'status-text' });
     el.art = h('img', { class: 'art', alt: '' });
     el.label = h('img', { class: 'disc-label', alt: '' });
-    el.title = h('h1', { class: 'title' });
+    el.title = marquee('h1', 'title');
     el.artist = h('p', { class: 'artist' });
     el.scrub = h('input', { class: 'range scrub-range', type: 'range', min: '0', max: '1000', step: '1', value: '0', 'aria-label': 'Seek' });
     el.elapsed = h('span', {}, '0:00');
@@ -343,7 +375,7 @@
     el.lcdState = h('span', { class: 'lcd-state' });
     el.lcdTime = h('span', { class: 'lcd-time' }, '0:00');
     el.viz = h('canvas', { class: 'viz' });
-    el.marqueeTrack = h('div', { class: 'lcd-marquee-track' }, h('span'), h('span', { 'aria-hidden': 'true' }));
+    el.lcdLine = marquee('div', 'lcd-marquee');
     el.flagRepeat = h('span', {}, 'Repeat');
     el.flagMute = h('span', {}, 'Mute');
     el.flagVolume = h('span', { class: 'on' }, 'Vol 100');
@@ -351,7 +383,7 @@
     el.lcd = h('div', { class: 'lcd' },
       h('div', { class: 'lcd-clock' }, el.lcdState, el.lcdTime),
       h('button', { class: 'viz-btn', type: 'button', 'aria-label': 'Switch visualizer style', title: 'Switch visualizer style', onclick: switchVizMode }, el.viz),
-      h('div', { class: 'lcd-marquee' }, el.marqueeTrack),
+      el.lcdLine,
       h('div', { class: 'lcd-flags' }, el.flagRepeat, el.flagMute, el.flagVolume, el.lcdRemaining));
 
     el.themeButton = h('button', { class: 'chip', type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: () => setMenuOpen(el.themeMenu.hidden) },
@@ -428,6 +460,11 @@
     shadow.append(sheet, el.root, el.pill);
     document.documentElement.append(host);
 
+    // Whether a line fits changes with the window, the theme and font loading.
+    const refit = new ResizeObserver((entries) => entries.forEach((entry) => fitMarquee(entry.target)));
+    for (const box of marquees.keys()) refit.observe(box);
+    document.fonts.addEventListener('loadingdone', () => marquees.forEach((_, box) => fitMarquee(box)));
+
     el.shadow = shadow;
     ui = el;
   }
@@ -450,13 +487,9 @@
       rawAuthor = pageChannel();
     }
     const track = splitTrack(rawTitle, rawAuthor);
-    setText(ui.title, track.title);
+    setMarquee(ui.title, track.title);
     setText(ui.artist, track.artist);
-    const line = [track.artist, track.title].filter(Boolean).join(' - ');
-    if (ui.marqueeTrack.firstChild.textContent !== line) {
-      for (const copy of ui.marqueeTrack.children) copy.textContent = line;
-      ui.marqueeTrack.style.setProperty('--marquee', `${Math.max(10, Math.round(line.length * 0.32))}s`);
-    }
+    setMarquee(ui.lcdLine, [track.artist, track.title].filter(Boolean).join(' - '));
     ui.root.classList.toggle('is-loading', !track.title);
   }
 

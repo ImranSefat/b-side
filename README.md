@@ -10,7 +10,7 @@ The sound still comes from YouTube's own player, which keeps running underneath.
 
 - **Cover art.** The video's thumbnail, cropped square, with a blurred copy as the backdrop.
 - **A record that moves.** It slides out of the sleeve while music plays and tucks back in when you pause.
-- **Clean track names.** `Rick Astley - Never Gonna Give You Up (Official Video)` becomes *Never Gonna Give You Up* by *Rick Astley*. A title is only split when its first half matches the channel name, so ordinary videos keep their names.
+- **Clean track names.** `Rick Astley - Never Gonna Give You Up (Official Video)` becomes *Never Gonna Give You Up* by *Rick Astley*. A title is only split when its first half matches the channel name, so ordinary videos keep their names. A title too long for its line scrolls as a marquee.
 - **Up next.** The rest of your playlist, then YouTube's suggestions, as a tracklist. Clicking a row switches track without reloading the page.
 - **Two themes.** Sleeve (above), or Y2K Hi-Fi: a late-90s desktop player with a green LCD, a playlist window and a live spectrum analyser.
 - **One switch back.** "Show video" (or <kbd>Alt</kbd>+<kbd>M</kbd>) returns the normal page, and a "Listen in B-Side" button brings the player back. The choice is remembered.
