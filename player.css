@@ -1,0 +1,792 @@
+/* B-Side player. Lives in a shadow root, so nothing here leaks into YouTube
+   and nothing of YouTube's leaks in. */
+
+:host {
+  all: initial;
+}
+
+.root,
+.pill {
+  --ink: #0e0d12;
+  --sleeve: #1b1921;
+  --lacquer: #060608;
+  --paper: #f3efe6;
+  --dust: rgba(243, 239, 230, 0.62);
+  --groove: rgba(243, 239, 230, 0.16);
+  --lift: rgba(243, 239, 230, 0.09);
+  --amber: #f2b544;
+  --font: "B-Side Archivo", "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  font-family: var(--font);
+  color: var(--paper);
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 3px;
+}
+
+svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+  fill: currentColor;
+}
+
+svg .line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---------- frame ---------- */
+
+.root {
+  /* Cover size drives the whole column. Height-led so it fits short windows. */
+  --cover: clamp(180px, min(40vh, 34vw), 420px);
+
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: var(--ink);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* The cover, blown up and blurred, is the only colour in the room. */
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+}
+
+.backdrop-img {
+  position: absolute;
+  inset: -12%;
+  width: 124%;
+  height: 124%;
+  object-fit: cover;
+  filter: blur(70px) saturate(1.5) brightness(0.62);
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+
+.has-art .backdrop-img {
+  opacity: 1;
+}
+
+.backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 90% at 50% 38%, transparent 0%, rgba(14, 13, 18, 0.55) 100%),
+    linear-gradient(to bottom, rgba(14, 13, 18, 0.35), rgba(14, 13, 18, 0.7));
+}
+
+/* ---------- top bar ---------- */
+
+.bar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 18px 24px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-disc {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--ink) 0 14%, var(--paper) 15% 36%, var(--lacquer) 37% 100%);
+  box-shadow: 0 0 0 1px var(--groove);
+  flex: none;
+}
+
+.brand-name {
+  font-size: 13px;
+  font-weight: 700;
+  font-stretch: 125%;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-right: auto;
+  padding-left: 20px;
+  border-left: 1px solid var(--groove);
+  font-size: 13px;
+  color: var(--dust);
+}
+
+.is-ad .status {
+  color: var(--amber);
+}
+
+.eq {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+
+.eq i {
+  width: 3px;
+  height: 100%;
+  border-radius: 1px;
+  background: currentColor;
+  transform-origin: bottom;
+  transform: scaleY(0.25);
+}
+
+.is-playing .eq i {
+  animation: eq 0.9s ease-in-out infinite alternate;
+}
+
+.is-playing .eq i:nth-child(2) {
+  animation-duration: 0.6s;
+  animation-delay: -0.3s;
+}
+
+.is-playing .eq i:nth-child(3) {
+  animation-duration: 0.75s;
+  animation-delay: -0.5s;
+}
+
+.is-buffering .eq i {
+  animation-play-state: paused;
+}
+
+@keyframes eq {
+  from { transform: scaleY(0.25); }
+  to { transform: scaleY(1); }
+}
+
+.exit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 16px 0 12px;
+  border: 1px solid var(--groove);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.exit:hover {
+  background: var(--lift);
+  border-color: rgba(243, 239, 230, 0.34);
+}
+
+.exit svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* ---------- stage ---------- */
+
+.stage {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: 8px 24px 32px;
+  overflow: hidden;
+}
+
+.deck {
+  width: max(var(--cover), 320px);
+  max-width: 100%;
+}
+
+/* Signature: the record slides out of the sleeve while music plays and
+   tucks back in on pause. */
+.sleeve-wrap {
+  position: relative;
+  width: var(--cover);
+  height: var(--cover);
+}
+
+.disc {
+  position: absolute;
+  top: 3%;
+  left: 3%;
+  width: 94%;
+  height: 94%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, transparent 0 23%, rgba(255, 255, 255, 0.07) 23.4% 23.8%, transparent 24.2%),
+    repeating-radial-gradient(circle, #101014 0 1px, var(--lacquer) 1px 3px);
+  box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.8);
+  transform: translateX(6%);
+  transition: transform 0.9s var(--ease);
+}
+
+.is-playing .disc {
+  transform: translateX(38%);
+}
+
+/* Fixed sheen: light does not rotate with the record. */
+.disc::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 35deg,
+    transparent 0 6%,
+    rgba(255, 255, 255, 0.13) 11%,
+    transparent 17% 50%,
+    rgba(255, 255, 255, 0.09) 57%,
+    transparent 64%
+  );
+}
+
+.disc-label {
+  position: absolute;
+  inset: 31%;
+  width: 38%;
+  height: 38%;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--sleeve);
+  opacity: 0;
+  animation: spin 4s linear infinite;
+  animation-play-state: paused;
+}
+
+.has-art .disc-label {
+  opacity: 1;
+}
+
+.is-playing .disc-label {
+  animation-play-state: running;
+}
+
+.is-buffering .disc-label {
+  animation-play-state: paused;
+}
+
+/* Spindle hole. */
+.disc::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 48%;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.sleeve {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 5px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 50%, var(--ink) 0 3%, #2a2732 3.5% 15%, transparent 15.5%),
+    var(--sleeve);
+  box-shadow:
+    0 28px 60px -22px rgba(0, 0, 0, 0.85),
+    0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+
+.art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.has-art .art {
+  opacity: 1;
+}
+
+/* ---------- track ---------- */
+
+.meta {
+  margin-top: clamp(18px, 3.2vh, 30px);
+  min-height: 62px;
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(21px, 1.6vh + 12px, 30px);
+  font-weight: 760;
+  font-stretch: 112%;
+  line-height: 1.12;
+  letter-spacing: -0.012em;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.artist {
+  margin: 7px 0 0;
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--dust);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.is-loading .title::before {
+  content: "";
+  display: block;
+  width: 70%;
+  height: 0.9em;
+  border-radius: 4px;
+  background: var(--lift);
+}
+
+/* ---------- sliders ---------- */
+
+.range {
+  --fill: 0%;
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 20px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--paper) var(--fill), var(--groove) var(--fill));
+}
+
+.range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  transform: scale(0);
+  transition: transform 0.15s var(--ease);
+}
+
+.range:hover::-webkit-slider-thumb,
+.range:focus-visible::-webkit-slider-thumb,
+.range:active::-webkit-slider-thumb {
+  transform: scale(1);
+}
+
+.range:disabled {
+  cursor: default;
+}
+
+.range:disabled::-webkit-slider-thumb {
+  transform: scale(0);
+}
+
+.range:focus-visible {
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.scrub {
+  margin-top: clamp(10px, 2vh, 18px);
+}
+
+.times {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 2px;
+  font-size: 12px;
+  font-stretch: 88%;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: var(--dust);
+}
+
+.is-live .times span:last-child,
+.is-ad .times span:last-child {
+  color: var(--amber);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-stretch: 110%;
+  font-weight: 700;
+}
+
+/* ---------- transport ---------- */
+
+.transport {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: clamp(6px, 1.6vh, 14px);
+}
+
+.btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--dust);
+  transition: color 0.15s, background 0.15s, transform 0.1s;
+}
+
+.btn:hover {
+  color: var(--paper);
+  background: var(--lift);
+}
+
+.btn:active {
+  transform: scale(0.92);
+}
+
+.btn-skip {
+  color: var(--paper);
+}
+
+.btn-skip svg {
+  width: 30px;
+  height: 30px;
+}
+
+/* A pressed toggle gets a mark under it, not just a brighter icon. */
+.btn[aria-pressed="true"] {
+  color: var(--paper);
+  position: relative;
+}
+
+.btn[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.play {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.7);
+  transition: transform 0.15s var(--ease);
+}
+
+.play:hover {
+  transform: scale(1.05);
+}
+
+.play:active {
+  transform: scale(0.96);
+}
+
+.play svg {
+  width: 30px;
+  height: 30px;
+}
+
+.play-icon,
+.when-sound,
+.when-muted {
+  display: grid;
+  place-items: center;
+}
+
+.when-playing,
+.is-playing .when-paused,
+.when-muted,
+.is-muted .when-sound {
+  display: none;
+}
+
+.is-playing .when-playing,
+.is-muted .when-muted {
+  display: grid;
+}
+
+.is-buffering .play::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-top-color: var(--paper);
+  animation: spin 0.9s linear infinite;
+}
+
+.volume {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 190px;
+  margin: clamp(4px, 1.4vh, 14px) auto 0;
+}
+
+.btn-small {
+  width: 36px;
+  height: 36px;
+  flex: none;
+}
+
+.btn-small svg {
+  width: 20px;
+  height: 20px;
+}
+
+.volume-range::-webkit-slider-runnable-track {
+  height: 3px;
+  background: linear-gradient(to right, var(--dust) var(--fill), var(--groove) var(--fill));
+}
+
+.volume-range::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  margin-top: -4.5px;
+}
+
+/* ---------- up next ---------- */
+
+.queue {
+  display: none;
+  flex-direction: column;
+  width: 360px;
+  min-height: 0;
+  margin: 0 16px 16px 0;
+  border: 1px solid var(--groove);
+  border-radius: 14px;
+  background: rgba(14, 13, 18, 0.5);
+  backdrop-filter: blur(24px);
+}
+
+.queue-open .queue {
+  display: flex;
+}
+
+.eyebrow {
+  margin: 0;
+  padding: 18px 20px 12px;
+  font-size: 11px;
+  font-weight: 650;
+  font-stretch: 125%;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--dust);
+}
+
+.queue-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 8px 8px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--groove) transparent;
+}
+
+.queue-list:empty {
+  display: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 7px 12px;
+  border-radius: 9px;
+  text-align: left;
+  transition: background 0.12s;
+}
+
+.row:hover {
+  background: var(--lift);
+}
+
+.row:focus-visible {
+  outline-offset: -2px;
+}
+
+.row-art {
+  width: 46px;
+  height: 46px;
+  border-radius: 3px;
+  object-fit: cover;
+  background: var(--sleeve);
+}
+
+.row-text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.row-title,
+.row-by {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row-title {
+  font-size: 14px;
+  font-weight: 560;
+  line-height: 1.25;
+}
+
+.row-by {
+  font-size: 12.5px;
+  color: var(--dust);
+}
+
+.queue-empty {
+  margin: 0;
+  padding: 4px 20px 20px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--dust);
+}
+
+/* ---------- the way back in, shown on the normal YouTube page ---------- */
+
+.pill {
+  position: fixed;
+  left: 20px;
+  bottom: 20px;
+  z-index: 2147483000;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 40px;
+  padding: 0 16px 0 12px;
+  border: 1px solid var(--groove);
+  border-radius: 999px;
+  background: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+  box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.6);
+  transition: transform 0.15s var(--ease);
+}
+
+.pill:hover {
+  transform: translateY(-2px);
+}
+
+/* ---------- smaller windows ---------- */
+
+@media (max-width: 900px) {
+  .queue {
+    position: absolute;
+    top: 72px;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    width: min(360px, calc(100vw - 32px));
+    background: rgba(14, 13, 18, 0.86);
+  }
+}
+
+@media (max-width: 560px) {
+  .status-text {
+    display: none;
+  }
+
+  .bar {
+    padding: 14px 16px;
+    gap: 14px;
+  }
+
+  .stage {
+    padding: 8px 16px 24px;
+  }
+}
+
+@media (max-height: 620px) {
+  .volume {
+    display: none;
+  }
+
+  .meta {
+    min-height: 0;
+  }
+
+  .title {
+    -webkit-line-clamp: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .disc,
+  .art,
+  .backdrop-img,
+  .play,
+  .pill {
+    transition: none;
+  }
+
+  .disc-label,
+  .is-playing .eq i {
+    animation: none;
+  }
+
+  .is-playing .eq i {
+    transform: scaleY(0.7);
+  }
+}
