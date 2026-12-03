@@ -198,7 +198,7 @@ svg .line {
   to { transform: scaleY(1); }
 }
 
-.exit {
+.chip {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -211,14 +211,73 @@ svg .line {
   transition: background 0.15s, border-color 0.15s;
 }
 
-.exit:hover {
+.chip:hover {
   background: var(--lift);
   border-color: rgba(243, 239, 230, 0.34);
 }
 
-.exit svg {
+.chip svg {
   width: 20px;
   height: 20px;
+}
+
+.bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.menu-wrap {
+  position: relative;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 5;
+  display: grid;
+  gap: 2px;
+  min-width: 180px;
+  padding: 6px;
+  border: 1px solid var(--groove);
+  border-radius: 12px;
+  background: rgba(22, 21, 28, 0.97);
+  box-shadow: 0 20px 50px -16px rgba(0, 0, 0, 0.85);
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 560;
+  text-align: left;
+}
+
+.menu-item:hover {
+  background: var(--lift);
+}
+
+.menu-item::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--dust);
+}
+
+.menu-item[aria-checked="true"]::before {
+  border-color: var(--paper);
+  background: var(--paper);
+}
+
+/* Parts that only the Y2K theme shows. */
+.unit-bar,
+.lcd {
+  display: none;
 }
 
 /* ---------- stage ---------- */
@@ -729,6 +788,460 @@ svg .line {
   transform: translateY(-2px);
 }
 
+/* ==========================================================================
+   Theme: Y2K Hi-Fi
+   A late-90s desktop player: bevelled gunmetal, a green LCD with a spectrum
+   analyser, chunky sliders and a playlist window docked underneath.
+   ========================================================================== */
+
+.theme-y2k {
+  --cover: 150px;
+  --phos: #62ffa1;
+  --phos-dim: #1f6f47;
+  --lcd: #06130c;
+  --amber: #ffc64a;
+  --edge: #07080b;
+  --shine: #8a90a3;
+  --mono: "B-Side VT323", ui-monospace, "SF Mono", Menlo, monospace;
+  --shell: linear-gradient(180deg, #4d5260, #2d3039 58%, #25272f);
+  --shell-frame: inset 1px 1px 0 var(--shine), inset -1px -1px 0 #15161b, 0 30px 60px -24px rgba(0, 0, 0, 0.9);
+  --well-frame: 0 0 0 1px var(--edge), 1px 1px 0 1px #767c8e;
+
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  justify-items: center;
+}
+
+.theme-y2k:not(.queue-open) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.theme-y2k .bar {
+  justify-self: stretch;
+}
+
+.theme-y2k .backdrop-img {
+  filter: blur(70px) saturate(1.3) brightness(0.42);
+}
+
+.theme-y2k .stage {
+  width: 100%;
+  padding: 4px 16px 0;
+  overflow: visible;
+}
+
+.theme-y2k:not(.queue-open) .stage {
+  padding-bottom: 56px;
+}
+
+/* --- main unit --- */
+
+.theme-y2k .deck {
+  display: grid;
+  grid-template-columns: var(--cover) minmax(0, 1fr) 190px;
+  grid-template-areas:
+    "bar bar bar"
+    "art lcd lcd"
+    "scrub scrub scrub"
+    "transport transport volume";
+  gap: 10px 12px;
+  width: min(680px, 100%);
+  padding: 0 12px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: var(--shell);
+  box-shadow: var(--shell-frame);
+}
+
+.theme-y2k .unit-bar,
+.theme-y2k .eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 26px;
+  margin: 1px -11px 0;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--edge);
+  background: linear-gradient(180deg, #202a4d, #10152b);
+  font: 400 19px/1 var(--mono);
+  font-stretch: 100%;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+
+.theme-y2k .unit-bar {
+  grid-area: bar;
+}
+
+/* Three etched lines, like the drag handle on an old title bar. */
+.unit-grip {
+  position: relative;
+  flex: 1;
+  height: 10px;
+  border-top: 2px solid #5a69a6;
+  border-bottom: 2px solid #5a69a6;
+  opacity: 0.55;
+}
+
+.unit-grip::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 0;
+  left: 0;
+  border-top: 2px solid #5a69a6;
+}
+
+.theme-y2k .sleeve-wrap {
+  grid-area: art;
+}
+
+.theme-y2k .disc {
+  display: none;
+}
+
+.theme-y2k .sleeve {
+  border-radius: 2px;
+  box-shadow: var(--well-frame);
+}
+
+.theme-y2k .meta,
+.theme-y2k .times {
+  display: none;
+}
+
+/* --- display --- */
+
+.theme-y2k .lcd {
+  grid-area: lcd;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  gap: 4px 16px;
+  min-width: 0;
+  height: var(--cover);
+  padding: 9px 12px 7px;
+  border-radius: 2px;
+  background: radial-gradient(120% 140% at 50% 0%, #0c2618, var(--lcd));
+  box-shadow: var(--well-frame), inset 0 0 26px rgba(0, 0, 0, 0.65);
+  color: var(--phos);
+  font-family: var(--mono);
+  text-shadow: 0 0 8px rgba(98, 255, 161, 0.45);
+}
+
+.lcd-clock {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.lcd-state {
+  font-size: 19px;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.lcd-time {
+  font-size: 70px;
+  line-height: 0.74;
+  letter-spacing: 0.02em;
+}
+
+.viz-btn {
+  min-width: 0;
+  min-height: 0;
+  border-radius: 2px;
+}
+
+.viz {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.lcd-marquee {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  padding-top: 5px;
+  border-top: 1px solid var(--phos-dim);
+  font-size: 25px;
+  line-height: 1.02;
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+
+.lcd-marquee-track {
+  display: inline-flex;
+  animation: marquee var(--marquee, 18s) linear infinite;
+}
+
+.lcd-marquee-track span {
+  padding-right: 4ch;
+}
+
+.lcd-marquee-track span:empty {
+  padding-right: 0;
+}
+
+@keyframes marquee {
+  to { transform: translateX(-50%); }
+}
+
+.lcd-flags {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 16px;
+  font-size: 17px;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-shadow: none;
+  color: var(--phos-dim);
+}
+
+.lcd-flags .on,
+.lcd-flags .lcd-remaining {
+  color: var(--phos);
+  text-shadow: 0 0 8px rgba(98, 255, 161, 0.45);
+}
+
+.lcd-flags .lcd-remaining {
+  margin-left: auto;
+}
+
+.theme-y2k.is-ad .lcd-state {
+  color: var(--amber);
+}
+
+/* --- sliders --- */
+
+.theme-y2k .scrub {
+  grid-area: scrub;
+  margin: 0;
+}
+
+.theme-y2k .range {
+  height: 18px;
+}
+
+.theme-y2k .range::-webkit-slider-runnable-track {
+  height: 10px;
+  border-radius: 1px;
+  background: linear-gradient(to right, var(--phos-dim) var(--fill), #0a0b0e var(--fill));
+  box-shadow: var(--well-frame);
+}
+
+.theme-y2k .range::-webkit-slider-thumb {
+  width: 30px;
+  height: 16px;
+  margin-top: -3px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #a2a8ba, #5d6272);
+  box-shadow: inset 1px 1px 0 #dde0ea, inset -1px -1px 0 #2a2c35, 0 0 0 1px var(--edge);
+  transform: none;
+  transition: none;
+}
+
+.theme-y2k .range:disabled::-webkit-slider-thumb {
+  opacity: 0.35;
+}
+
+.theme-y2k .volume-range::-webkit-slider-runnable-track {
+  height: 8px;
+}
+
+.theme-y2k .volume-range::-webkit-slider-thumb {
+  width: 18px;
+  height: 14px;
+}
+
+/* --- buttons --- */
+
+.theme-y2k .transport {
+  grid-area: transport;
+  justify-content: flex-start;
+  gap: 6px;
+  margin: 0;
+}
+
+.theme-y2k .btn,
+.theme-y2k .play {
+  width: 46px;
+  height: 34px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #6a7082, #3b3f4b);
+  box-shadow: inset 1px 1px 0 #a8aebf, inset -1px -1px 0 #1c1e25, 0 0 0 1px var(--edge);
+  color: #e8eaf2;
+  transition: none;
+}
+
+.theme-y2k .play {
+  width: 68px;
+}
+
+.theme-y2k .btn:hover,
+.theme-y2k .play:hover {
+  background: linear-gradient(180deg, #787e91, #464b59);
+  transform: none;
+}
+
+.theme-y2k .btn:active,
+.theme-y2k .play:active {
+  box-shadow: inset 1px 1px 0 #1c1e25, inset -1px -1px 0 #7d8394, 0 0 0 1px var(--edge);
+  transform: translateY(1px);
+}
+
+.theme-y2k .btn svg,
+.theme-y2k .play svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Skip and play sit together; repeat and the playlist toggle move to the right of them. */
+.theme-y2k .transport > :first-child {
+  order: 4;
+  margin-left: 14px;
+}
+
+.theme-y2k .transport > :last-child {
+  order: 5;
+}
+
+/* A pressed toggle lights an LED. */
+.theme-y2k .btn[aria-pressed="true"]::after {
+  top: 5px;
+  right: 5px;
+  bottom: auto;
+  left: auto;
+  width: 5px;
+  height: 5px;
+  margin: 0;
+  background: var(--phos);
+  box-shadow: 0 0 6px var(--phos);
+}
+
+.theme-y2k.is-buffering .play::after {
+  content: none;
+}
+
+.theme-y2k .volume {
+  grid-area: volume;
+  display: flex;
+  gap: 8px;
+  width: auto;
+  margin: 0;
+}
+
+.theme-y2k .btn-small {
+  width: 34px;
+  height: 34px;
+}
+
+/* --- playlist window --- */
+
+.theme-y2k .queue {
+  position: static;
+  width: min(680px, calc(100% - 32px));
+  margin: 8px 0 16px;
+  padding: 0 12px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: var(--shell);
+  box-shadow: var(--shell-frame);
+  backdrop-filter: none;
+}
+
+.theme-y2k .eyebrow {
+  margin-bottom: 10px;
+}
+
+.theme-y2k .queue-list,
+.theme-y2k .queue-empty {
+  background: var(--lcd);
+  box-shadow: var(--well-frame);
+  color: var(--phos);
+  font: 400 22px/1.12 var(--mono);
+  text-transform: uppercase;
+}
+
+.theme-y2k .queue-list {
+  counter-reset: track;
+  padding: 6px 4px;
+  scrollbar-color: var(--phos-dim) transparent;
+}
+
+.theme-y2k .queue-empty {
+  padding: 10px 12px;
+}
+
+.theme-y2k .row {
+  display: block;
+  counter-increment: track;
+  padding: 1px 8px;
+  border-radius: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  transition: none;
+}
+
+.theme-y2k .row::before {
+  content: counter(track) ". " attr(data-line);
+}
+
+.theme-y2k .row-art,
+.theme-y2k .row-text {
+  display: none;
+}
+
+.theme-y2k .row:hover,
+.theme-y2k .row:focus-visible {
+  background: var(--phos);
+  color: var(--lcd);
+  outline: 0;
+}
+
+@media (max-width: 640px) {
+  .theme-y2k {
+    --cover: 104px;
+  }
+
+  .theme-y2k .deck {
+    grid-template-areas:
+      "bar bar bar"
+      "art lcd lcd"
+      "scrub scrub scrub"
+      "transport transport transport"
+      "volume volume volume";
+  }
+
+  .lcd-clock {
+    flex-direction: row;
+    align-items: flex-end;
+    gap: 10px;
+  }
+
+  .lcd-state {
+    font-size: 16px;
+  }
+
+  .lcd-time {
+    font-size: 40px;
+  }
+
+  .lcd-marquee {
+    font-size: 20px;
+  }
+
+  .lcd-flags span:nth-child(-n + 2) {
+    display: none;
+  }
+}
+
 /* ---------- smaller windows ---------- */
 
 @media (max-width: 900px) {
@@ -782,6 +1295,7 @@ svg .line {
   }
 
   .disc-label,
+  .lcd-marquee-track,
   .is-playing .eq i {
     animation: none;
   }

@@ -478,7 +478,9 @@ h2 {
 }
 
 .screen[data-view="player"] .shot-video,
-.screen[data-view="video"] .shot-player { opacity: 0; }
+.screen[data-view="video"] .shot-player,
+.screen[data-view="sleeve"] .shot-y2k,
+.screen[data-view="y2k"] .shot-sleeve { opacity: 0; }
 
 .caption { margin: 16px 0 0; font-size: 14px; color: var(--dust); }
 
@@ -629,6 +631,7 @@ footer p { margin: 0; max-width: 44rem; }
 
 <header class="wrap nav">
   <a class="brand" href="#top"><span class="brand-disc"></span>B-Side</a>
+  <a class="link" href="#skins">Skins</a>
   <a class="link" href="#sides">What it does</a>
   <a class="link" href="#shortcuts">Shortcuts</a>
   <a class="link" href="https://github.com/ImranSefat/b-side">GitHub</a>
@@ -713,7 +716,7 @@ footer p { margin: 0; max-width: 44rem; }
         <h2>Same page. Video&nbsp;off.</h2>
         <p>B-Side doesn’t send you to another site or another app. It covers the watch page you’re already on, and one button puts the video back.</p>
       </div>
-      <div class="switch" role="group" aria-label="Choose which state to show">
+      <div class="switch" data-target="screen" role="group" aria-label="Choose which state to show">
         <button type="button" data-view="player" aria-pressed="true">Listen in B-Side</button>
         <button type="button" data-view="video" aria-pressed="false">Show video</button>
       </div>
@@ -722,6 +725,24 @@ footer p { margin: 0; max-width: 44rem; }
         <img class="shot-player" src="media/player.webp" alt="The same page in B-Side: a square cover with a record sliding out of it, track title, seek bar, transport controls and an up-next list." loading="lazy">
       </figure>
       <p class="caption">One YouTube tab, a moment apart. <kbd>Alt</kbd> <kbd>M</kbd> flips between the two.</p>
+    </div>
+  </section>
+
+  <section class="rule" id="skins">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Two skins, one switch.</h2>
+        <p>Sleeve is the quiet one. Y2K Hi-Fi is a late-90s desktop player: a green LCD, a playlist window and a spectrum analyser that moves to the track’s real audio. Change skins from the Theme menu.</p>
+      </div>
+      <div class="switch" data-target="skin-screen" role="group" aria-label="Choose which skin to show">
+        <button type="button" data-view="y2k" aria-pressed="true">Y2K Hi-Fi</button>
+        <button type="button" data-view="sleeve" aria-pressed="false">Sleeve</button>
+      </div>
+      <figure class="screen" id="skin-screen" data-view="y2k">
+        <img class="shot-sleeve" src="media/player.webp" alt="The Sleeve skin: a square cover with a record sliding out, track title, seek bar and round transport controls." loading="lazy">
+        <img class="shot-y2k" src="media/y2k.webp" alt="The Y2K Hi-Fi skin: a bevelled grey player with a green LCD showing the time, a spectrum analyser and a scrolling title, above a playlist window in green pixel type." loading="lazy">
+      </figure>
+      <p class="caption">Click the analyser to swap the bars for a waveform.</p>
     </div>
   </section>
 
@@ -734,6 +755,7 @@ footer p { margin: 0; max-width: 44rem; }
           <div><dt>A record that moves</dt><dd>It slides out of the sleeve while music plays and tucks back in when you pause.</dd></div>
           <div><dt>Clean track names</dt><dd>“Artist - Track (Official Video)” becomes a title and an artist. It only splits a title when the first half matches the channel, so ordinary videos keep their names.</dd></div>
           <div><dt>Up next</dt><dd>The rest of your playlist, then YouTube’s suggestions, laid out as a tracklist. Click a row to switch without reloading the page.</dd></div>
+          <div><dt>Two skins</dt><dd>Sleeve, or Y2K Hi-Fi with a live spectrum analyser. The analyser listens to a copy of the audio inside your browser and sends it nowhere.</dd></div>
           <div><dt>One switch back</dt><dd>“Show video” returns the normal page. Your choice is remembered for the next video.</dd></div>
           <div><dt>Nothing leaves your browser</dt><dd>No account and no analytics. The only permission it asks for is storage, to remember that switch.</dd></div>
         </dl>
@@ -874,11 +896,14 @@ footer p { margin: 0; max-width: 44rem; }
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setTimeout(() => setPlaying(true), 700);
 
   // ----- same page, two states -----
-  const screen = $('screen');
-  document.querySelectorAll('.switch button').forEach((button) => {
-    button.addEventListener('click', () => {
-      screen.dataset.view = button.dataset.view;
-      document.querySelectorAll('.switch button').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+  document.querySelectorAll('.switch').forEach((group) => {
+    const screen = $(group.dataset.target);
+    const buttons = [...group.querySelectorAll('button')];
+    buttons.forEach((button) => {
+      button.addEventListener('click', () => {
+        screen.dataset.view = button.dataset.view;
+        buttons.forEach((other) => other.setAttribute('aria-pressed', String(other === button)));
+      });
     });
   });
 })();

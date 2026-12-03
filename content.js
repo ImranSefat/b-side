@@ -11,6 +11,7 @@
 
   const S = {
     enabled: true,
+    theme: 'sleeve',
     queueOpen: window.innerWidth >= 1100,
     active: false,
     cssReady: false,
@@ -29,6 +30,12 @@
   };
 
   let ui = null;
+
+  const THEMES = [
+    { id: 'sleeve', name: 'Sleeve' },
+    { id: 'y2k', name: 'Y2K Hi-Fi' },
+  ];
+  const REDUCED_MOTION = matchMedia('(prefers-reduced-motion: reduce)');
 
   /* ---------- small DOM helpers (no innerHTML: YouTube enforces Trusted Types) ---------- */
 
@@ -81,6 +88,10 @@
     muted: [
       'M4 9.5v5a.5.5 0 0 0 .5.5H8l4.2 3.6a.5.5 0 0 0 .8-.4V5.8a.5.5 0 0 0-.8-.4L8 9H4.5a.5.5 0 0 0-.5.5z',
       { d: 'M16.5 9.5l5 5M21.5 9.5l-5 5', line: true },
+    ],
+    theme: [
+      { d: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z', line: true },
+      'M12 3.5a8.5 8.5 0 0 1 0 17z',
     ],
     video: [
       { d: 'M4.5 5.5h15a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17V7a1.5 1.5 0 0 1 1.5-1.5z', line: true },
@@ -300,6 +311,8 @@
     pageStyle.textContent =
       font('archivo-latin.woff2', 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212') +
       font('archivo-latin-ext.woff2', 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20C4,U+2C60-2C7F,U+A720-A7FF') +
+      `@font-face{font-family:"B-Side VT323";src:url("${chrome.runtime.getURL('fonts/vt323-latin.woff2')}") format("woff2");font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC,U+2122}` +
+      `@font-face{font-family:"B-Side VT323";src:url("${chrome.runtime.getURL('fonts/vt323-latin-ext.woff2')}") format("woff2");font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F,U+20A0-20C4}` +
       'html.bside-on{overflow:hidden!important}';
     (document.head || document.documentElement).append(pageStyle);
 
@@ -326,6 +339,27 @@
       h('span', { class: 'when-sound' }, icon(...ICON.volume)),
       h('span', { class: 'when-muted' }, icon(...ICON.muted)));
     el.volume = h('input', { class: 'range volume-range', type: 'range', min: '0', max: '100', step: '1', value: '100', 'aria-label': 'Volume' });
+    // Y2K theme: an LCD with a clock, a visualizer and a scrolling title.
+    el.lcdState = h('span', { class: 'lcd-state' });
+    el.lcdTime = h('span', { class: 'lcd-time' }, '0:00');
+    el.viz = h('canvas', { class: 'viz' });
+    el.marqueeTrack = h('div', { class: 'lcd-marquee-track' }, h('span'), h('span', { 'aria-hidden': 'true' }));
+    el.flagRepeat = h('span', {}, 'Repeat');
+    el.flagMute = h('span', {}, 'Mute');
+    el.flagVolume = h('span', { class: 'on' }, 'Vol 100');
+    el.lcdRemaining = h('span', { class: 'lcd-remaining' }, '-0:00');
+    el.lcd = h('div', { class: 'lcd' },
+      h('div', { class: 'lcd-clock' }, el.lcdState, el.lcdTime),
+      h('button', { class: 'viz-btn', type: 'button', 'aria-label': 'Switch visualizer style', title: 'Switch visualizer style', onclick: switchVizMode }, el.viz),
+      h('div', { class: 'lcd-marquee' }, el.marqueeTrack),
+      h('div', { class: 'lcd-flags' }, el.flagRepeat, el.flagMute, el.flagVolume, el.lcdRemaining));
+
+    el.themeButton = h('button', { class: 'chip', type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: () => setMenuOpen(el.themeMenu.hidden) },
+      icon(...ICON.theme), h('span', {}, 'Theme'));
+    el.themeMenu = h('div', { class: 'menu', role: 'menu', hidden: true },
+      THEMES.map((theme) => h('button', { class: 'menu-item', type: 'button', role: 'menuitemradio', 'data-theme': theme.id, onclick: () => setTheme(theme.id) }, theme.name)));
+    el.themeWrap = h('div', { class: 'menu-wrap' }, el.themeButton, el.themeMenu);
+
     el.queueList = h('div', { class: 'queue-list' });
     el.queueEmpty = h('p', { class: 'queue-empty' }, 'Nothing lined up yet. YouTube’s suggestions for this track appear here once the page has loaded them.');
     el.queuePanel = h('aside', { class: 'queue', 'aria-label': 'Up next' },
@@ -336,13 +370,17 @@
       h('header', { class: 'bar' },
         h('div', { class: 'brand' }, h('span', { class: 'brand-disc' }), h('span', { class: 'brand-name' }, 'B-Side')),
         h('div', { class: 'status' }, h('span', { class: 'eq' }, h('i'), h('i'), h('i')), el.status),
-        h('button', { class: 'exit', type: 'button', title: 'Show video (Alt+M)', onclick: () => setEnabled(false) },
-          icon(...ICON.video), h('span', {}, 'Show video'))),
+        h('div', { class: 'bar-actions' },
+          el.themeWrap,
+          h('button', { class: 'chip exit', type: 'button', title: 'Show video (Alt+M)', onclick: () => setEnabled(false) },
+            icon(...ICON.video), h('span', {}, 'Show video')))),
       h('main', { class: 'stage' },
         h('div', { class: 'deck' },
+          h('div', { class: 'unit-bar', 'aria-hidden': 'true' }, h('span', {}, 'B-Side Hi-Fi'), h('span', { class: 'unit-grip' })),
           h('div', { class: 'sleeve-wrap' },
             h('div', { class: 'disc' }, el.label),
             h('div', { class: 'sleeve' }, el.art)),
+          el.lcd,
           h('div', { class: 'meta' }, el.title, el.artist),
           h('div', { class: 'scrub' }, el.scrub, h('div', { class: 'times' }, el.elapsed, el.remaining)),
           h('div', { class: 'transport' },
@@ -374,6 +412,10 @@
     });
     el.volume.addEventListener('change', () => {
       S.volumeDragging = false;
+    });
+    // Clicking anywhere else closes the theme menu.
+    el.root.addEventListener('click', (event) => {
+      if (!el.themeMenu.hidden && !event.composedPath().includes(el.themeWrap)) setMenuOpen(false);
     });
 
     const host = h('div', { id: 'bside-host' });
@@ -410,6 +452,11 @@
     const track = splitTrack(rawTitle, rawAuthor);
     setText(ui.title, track.title);
     setText(ui.artist, track.artist);
+    const line = [track.artist, track.title].filter(Boolean).join(' - ');
+    if (ui.marqueeTrack.firstChild.textContent !== line) {
+      for (const copy of ui.marqueeTrack.children) copy.textContent = line;
+      ui.marqueeTrack.style.setProperty('--marquee', `${Math.max(10, Math.round(line.length * 0.32))}s`);
+    }
     ui.root.classList.toggle('is-loading', !track.title);
   }
 
@@ -438,12 +485,16 @@
     else if (buffering) status = 'Buffering';
     else if (playing) status = live ? 'Live on YouTube' : 'Playing from YouTube';
     setText(ui.status, status);
+    setText(ui.lcdState, ad ? 'Ad' : buffering ? 'Buffer' : playing ? (live ? 'Live' : 'Play') : 'Pause');
+    ui.flagRepeat.classList.toggle('on', Boolean(v?.loop));
 
     if (!seekable) {
       ui.scrub.value = live ? '1000' : '0';
       ui.scrub.style.setProperty('--fill', live ? '100%' : '0%');
       setText(ui.elapsed, v && !ad ? clock(v.currentTime) : '0:00');
       setText(ui.remaining, live ? 'Live' : ad ? 'Ad' : '0:00');
+      setText(ui.lcdTime, ui.elapsed.textContent);
+      setText(ui.lcdRemaining, live ? 'Live' : '');
       return;
     }
     const shown = S.scrubbing ? (ui.scrub.value / 1000) * duration : v.currentTime;
@@ -451,6 +502,8 @@
     ui.scrub.style.setProperty('--fill', `${(shown / duration) * 100}%`);
     setText(ui.elapsed, clock(shown));
     setText(ui.remaining, `-${clock(duration - shown)}`);
+    setText(ui.lcdTime, ui.elapsed.textContent);
+    setText(ui.lcdRemaining, ui.remaining.textContent);
   }
 
   function renderVolume() {
@@ -462,6 +515,8 @@
     const label = muted || level === 0 ? 'Unmute' : 'Mute';
     ui.mute.setAttribute('aria-label', label);
     ui.mute.title = label;
+    ui.flagMute.classList.toggle('on', muted || level === 0);
+    setText(ui.flagVolume, `Vol ${String(level).padStart(3, '0')}`);
   }
 
   function renderQueueOpen() {
@@ -478,7 +533,7 @@
     ui.queueEmpty.hidden = items.length > 0;
     ui.queueList.replaceChildren(
       ...items.map((item) =>
-        h('button', { class: 'row', type: 'button', onclick: () => act.open(item) },
+        h('button', { class: 'row', type: 'button', 'data-line': [item.by, item.title].filter(Boolean).join(' - '), onclick: () => act.open(item) },
           h('img', { class: 'row-art', alt: '', loading: 'lazy', src: `https://i.ytimg.com/vi/${encodeURIComponent(item.id)}/mqdefault.jpg` }),
           h('span', { class: 'row-text' },
             h('span', { class: 'row-title' }, item.title),
@@ -520,6 +575,7 @@
     ui.pill.hidden = !(onWatch && !S.enabled && S.cssReady);
     document.documentElement.classList.toggle('bside-on', S.active);
     shieldPage();
+    applyTheme();
   }
 
   // While the player is up, keep Tab focus and screen readers out of the
@@ -562,10 +618,201 @@
     if (!S.active) return;
     shieldPage();
     bindVideo();
+    vizCheck();
     send('sync');
     renderMeta();
     renderPlayback();
     if (++S.ticks % 3 === 0) renderQueue();
+  }
+
+  /* ---------- themes ---------- */
+
+  function applyTheme() {
+    if (!ui) return;
+    for (const theme of THEMES) ui.root.classList.toggle(`theme-${theme.id}`, theme.id === S.theme);
+    for (const item of ui.themeMenu.children) item.setAttribute('aria-checked', String(item.dataset.theme === S.theme));
+    if (S.active && S.theme === 'y2k') vizStart();
+    else vizStop();
+  }
+
+  function setTheme(id) {
+    S.theme = THEMES.some((theme) => theme.id === id) ? id : 'sleeve';
+    store.set({ theme: S.theme });
+    setMenuOpen(false);
+    applyTheme();
+  }
+
+  function setMenuOpen(open) {
+    ui.themeMenu.hidden = !open;
+    ui.themeButton.setAttribute('aria-expanded', String(open));
+  }
+
+  /* ---------- visualizer (Y2K theme) ----------
+     Taps a copy of the track's audio with captureStream(). Unlike routing the
+     <video> through Web Audio, this leaves YouTube's own playback untouched,
+     and the copy is taken before the volume control, so the bars keep moving
+     when the volume is low. Nothing is recorded or sent anywhere. */
+
+  const BARS = 26;
+  const viz = {
+    context: null, analyser: null, source: null, stream: null, video: null,
+    freq: null, wave: null, mode: 'bars', levels: new Float32Array(BARS), peaks: new Float32Array(BARS),
+    frame: 0, drawnAt: 0, silentTicks: 0,
+  };
+
+  function vizConnect() {
+    if (!viz.stream || !viz.context) return;
+    viz.stream.getVideoTracks().forEach((track) => track.stop()); // only the sound is needed
+    // A new video adds a new track to the same stream; the newest live one is the one playing.
+    const track = viz.stream.getAudioTracks().findLast((t) => t.readyState === 'live');
+    if (!track) return;
+    if (viz.source) viz.source.disconnect();
+    viz.source = viz.context.createMediaStreamSource(new MediaStream([track]));
+    viz.source.connect(viz.analyser); // deliberately not connected to the speakers
+  }
+
+  function vizRelease() {
+    if (viz.stream) {
+      viz.stream.removeEventListener('addtrack', vizConnect);
+      viz.stream.getTracks().forEach((track) => track.stop());
+    }
+    if (viz.source) viz.source.disconnect();
+    viz.source = viz.stream = viz.video = null;
+  }
+
+  function vizAttach() {
+    const v = S.video;
+    if (!v || typeof v.captureStream !== 'function') return;
+    try {
+      if (!viz.context) {
+        viz.context = new AudioContext();
+        viz.analyser = viz.context.createAnalyser();
+        viz.analyser.fftSize = 2048;
+        viz.analyser.smoothingTimeConstant = 0.7;
+        viz.freq = new Uint8Array(viz.analyser.frequencyBinCount);
+        viz.wave = new Uint8Array(viz.analyser.fftSize);
+      }
+      if (viz.context.state === 'suspended') viz.context.resume().catch(() => {});
+      vizRelease();
+      viz.stream = v.captureStream();
+      viz.video = v;
+      viz.stream.addEventListener('addtrack', vizConnect); // a new track arrives with each new video
+      vizConnect();
+    } catch {
+      vizRelease(); // protected or unsupported media: the display just stays flat
+    }
+  }
+
+  // Called on every tick while the Y2K theme is up: re-taps if the element or its audio track changed.
+  function vizCheck() {
+    if (!viz.frame) return;
+    const tapped = viz.video === S.video && viz.source && viz.stream?.getAudioTracks().some((t) => t.readyState === 'live');
+    if (!tapped) return vizAttach();
+    if (viz.context.state === 'suspended') viz.context.resume().catch(() => {});
+
+    // Playing but hearing nothing for three seconds usually means the tap went
+    // stale on a track change. Take a fresh one, then wait a while before retrying.
+    const playing = S.video && !S.video.paused && S.video.readyState >= 3 && !adPlaying();
+    viz.analyser.getByteFrequencyData(viz.freq);
+    const silent = playing && !viz.freq.some((value) => value > 0);
+    viz.silentTicks = silent ? viz.silentTicks + 1 : Math.min(viz.silentTicks, 0);
+    if (viz.silentTicks >= 6) {
+      viz.silentTicks = -10;
+      vizAttach();
+    }
+  }
+
+  function vizStart() {
+    if (viz.frame) return;
+    viz.frame = requestAnimationFrame(vizDraw);
+    vizAttach();
+  }
+
+  function vizStop() {
+    if (!viz.frame) return;
+    cancelAnimationFrame(viz.frame);
+    viz.frame = 0;
+    vizRelease();
+  }
+
+  function switchVizMode() {
+    viz.mode = viz.mode === 'bars' ? 'scope' : 'bars';
+    store.set({ vizMode: viz.mode });
+  }
+
+  function vizDraw(now) {
+    viz.frame = requestAnimationFrame(vizDraw);
+    if (now - viz.drawnAt < (REDUCED_MOTION.matches ? 250 : 30)) return;
+    viz.drawnAt = now;
+
+    const canvas = ui.viz;
+    const scale = Math.min(2, window.devicePixelRatio || 1);
+    const width = Math.round(canvas.clientWidth * scale);
+    const height = Math.round(canvas.clientHeight * scale);
+    if (!width || !height) return;
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    const g = canvas.getContext('2d');
+    g.clearRect(0, 0, width, height);
+    const hearing = Boolean(viz.source) && Boolean(S.video) && !S.video.paused;
+
+    if (viz.mode === 'scope') {
+      g.lineWidth = 1.6 * scale;
+      g.strokeStyle = '#62ffa1';
+      g.shadowColor = 'rgba(98, 255, 161, 0.6)';
+      g.shadowBlur = 6 * scale;
+      g.beginPath();
+      if (hearing) {
+        viz.analyser.getByteTimeDomainData(viz.wave);
+        const step = viz.wave.length / width;
+        for (let x = 0; x < width; x++) {
+          const y = height / 2 + ((viz.wave[Math.floor(x * step)] - 128) / 128) * (height / 2) * 1.6;
+          if (x === 0) g.moveTo(x, y);
+          else g.lineTo(x, y);
+        }
+      } else {
+        g.moveTo(0, height / 2);
+        g.lineTo(width, height / 2);
+      }
+      g.stroke();
+      g.shadowBlur = 0;
+      return;
+    }
+
+    // Spectrum: log-spaced bands from 50 Hz to 16 kHz, drawn as LED segments with falling peak caps.
+    if (hearing) viz.analyser.getByteFrequencyData(viz.freq);
+    const hzPerBin = viz.context ? viz.context.sampleRate / viz.analyser.fftSize : 23;
+    const gap = Math.max(1, Math.round(scale));
+    const segment = Math.max(2, Math.round(3 * scale));
+    const rows = Math.max(4, Math.floor((height + gap) / (segment + gap)));
+    const barWidth = (width - gap * (BARS - 1)) / BARS;
+
+    for (let i = 0; i < BARS; i++) {
+      let target = 0;
+      if (hearing) {
+        const from = Math.floor((50 * 320 ** (i / BARS)) / hzPerBin);
+        const to = Math.max(from + 1, Math.floor((50 * 320 ** ((i + 1) / BARS)) / hzPerBin));
+        let loudest = 0;
+        for (let bin = from; bin < to && bin < viz.freq.length; bin++) loudest = Math.max(loudest, viz.freq[bin]);
+        target = Math.min(1, (loudest / 255) ** 1.5 * (1 + (i / BARS) * 0.7)); // lift the quieter highs
+      }
+      viz.levels[i] = Math.max(target, viz.levels[i] - 0.07);
+      viz.peaks[i] = viz.levels[i] >= viz.peaks[i] ? viz.levels[i] : Math.max(0, viz.peaks[i] - 0.014);
+
+      const lit = Math.round(viz.levels[i] * rows);
+      const cap = Math.round(viz.peaks[i] * rows);
+      const x = Math.round(i * (barWidth + gap));
+      for (let row = 0; row < rows; row++) {
+        const y = height - (row + 1) * (segment + gap) + gap;
+        const at = row / rows;
+        if (row < lit) g.fillStyle = at > 0.86 ? '#ff5a4d' : at > 0.62 ? '#ffc64a' : '#62ffa1';
+        else if (row === cap - 1 && cap > 0) g.fillStyle = '#d9ffe8';
+        else g.fillStyle = 'rgba(98, 255, 161, 0.09)';
+        g.fillRect(x, y, Math.max(1, Math.round(barWidth)), segment);
+      }
+    }
   }
 
   /* ---------- keyboard ---------- */
@@ -607,6 +854,12 @@
       return;
     }
     if (!S.active || !ui || event.ctrlKey || event.metaKey || event.altKey) return;
+
+    if (event.key === 'Escape' && !ui.themeMenu.hidden) {
+      event.stopImmediatePropagation();
+      if (down) setMenuOpen(false);
+      return;
+    }
 
     const target = event.composedPath()[0];
     const ours = target instanceof Node && ui.shadow.contains(target);
@@ -654,7 +907,12 @@
   window.addEventListener('popstate', onRoute);
 
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local' || !changes.enabled) return;
+    if (area !== 'local') return;
+    if (changes.theme && changes.theme.newValue !== S.theme) {
+      S.theme = changes.theme.newValue || 'sleeve';
+      applyTheme();
+    }
+    if (!changes.enabled) return;
     const value = changes.enabled.newValue !== false;
     if (value !== S.enabled) {
       S.enabled = value;
@@ -662,8 +920,10 @@
     }
   });
 
-  store.get({ enabled: true, queueOpen: S.queueOpen }).then((saved) => {
+  store.get({ enabled: true, queueOpen: S.queueOpen, theme: 'sleeve', vizMode: 'bars' }).then((saved) => {
     S.enabled = saved.enabled !== false;
+    S.theme = THEMES.some((theme) => theme.id === saved.theme) ? saved.theme : 'sleeve';
+    viz.mode = saved.vizMode === 'scope' ? 'scope' : 'bars';
     S.queueOpen = Boolean(saved.queueOpen);
     onRoute();
     setInterval(tick, 500);
